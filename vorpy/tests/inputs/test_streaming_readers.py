@@ -55,12 +55,13 @@ def test_pdb_cryst1_records_rhombic_dodecahedron_vertex_region(tmp_path):
     assert sys.periodic_box['face_count'] == 12
 
 
-def test_pdb_skips_blank_element_water_virtual_sites(tmp_path, monkeypatch):
+@pytest.mark.parametrize('virtual_sites', [('MW',), ('LP1', 'LP2')])
+def test_pdb_skips_blank_element_water_virtual_sites(tmp_path, monkeypatch, virtual_sites):
     path = tmp_path / 'water.pdb'
     path.write_text(''.join(
         f'ATOM  {i:5d} {name:^4s} SOL A   1    {x:8.3f}{0.:8.3f}{0.:8.3f}  1.00  0.00\n'
-        for i, name, x in [(1, 'OW', 0.), (2, 'MW', .1),
-                           (3, 'HW1', .9), (4, 'HW2', -.9)]))
+        for i, (name, x) in enumerate(
+            [('OW', 0.), *((site, .1) for site in virtual_sites), ('HW1', .9), ('HW2', -.9)], 1)))
     sys = system(path)
     read_pdb(sys)
     assert sys.balls['name'].tolist() == ['OW', 'HW1', 'HW2']

@@ -8,7 +8,7 @@ def is_pdb_virtual_site(line):
     """Identify non-atomic water charge sites that have no atomic radius."""
     element = line[76:78].strip().upper()
     return element == 'M' or (
-        not element and line[12:16].strip().upper() == 'MW'
+        not element and line[12:16].strip().upper() in {'MW', 'LP1', 'LP2'}
         and line[17:20].strip().upper() in {'SOL', 'HOH', 'WAT', 'H2O', 'TIP4', 'TIP4P'}
     )
 
