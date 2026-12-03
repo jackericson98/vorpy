@@ -459,6 +459,7 @@ _TARGET_ALIASES = {
     'c': 'chain',
     'chain': 'chain',
     'l': 'layers', 'layer': 'layers', 'layers': 'layers',
+    'pbc': 'pbc',
 }
 
 # These are exact tokens.  In particular, ``-5`` is deliberately not a
@@ -638,6 +639,10 @@ class CalculationPlan:
     export_plan: Optional[ExportPlan] = None
     archive_settings: tuple[CommandBlock, ...] = ()
     blocks: tuple[CommandBlock, ...] = ()
+
+    @property
+    def periodic_images(self):
+        return any(request.target == 'pbc' for request in self.calculation_requests)
 
     @property
     def solvent_layers(self):

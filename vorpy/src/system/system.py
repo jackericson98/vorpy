@@ -519,10 +519,17 @@ class System:
             except Exception:
                 pass
 
+        pbc_vertices = (
+            getattr(self, 'periodic_images', False)
+            and self.run_process.startswith('Vertices')
+        )
         interactive = getattr(sys.stdout, 'isatty', lambda: False)()
         if not interactive:
+            # Live counts change the label, but are still one stage.
+            if pbc_vertices and ' / ~' in self.run_process and ' / ~' in (self._progress_last_process or ''):
+                force = False
             # Batch dashboards opt into periodic, line-safe progress in logs.
-            stream_progress = os.environ.get('VORPY_PROGRESS_STREAM') == '1'
+            stream_progress = pbc_vertices or os.environ.get('VORPY_PROGRESS_STREAM') == '1'
             cli_stage_output = bool(getattr(self, '_cli_stage_output_enabled', False))
             if (not getattr(self, 'verbose', False) and not cli_stage_output and not stream_progress) or (
                     not force and (not stream_progress or now_t - self._progress_last_emit < 0.5)):

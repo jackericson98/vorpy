@@ -438,7 +438,10 @@ class Group:
                     'cell_target': normalize_cell_target(
                         getattr(self, 'cell_target', cell_target)
                     ).value}
-        if getattr(self.sys, 'periodic_box', None) is not None:
+        if getattr(self.sys, 'periodic_images', False):
+            # An original site's cell can cross the primary box faces.
+            defaults['foam_box'] = None
+        elif getattr(self.sys, 'periodic_box', None) is not None:
             defaults['vertex_region'] = self.sys.periodic_box
         # Create the settings dictionary
         if self.settings is None:

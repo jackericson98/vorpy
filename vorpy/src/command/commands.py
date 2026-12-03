@@ -327,6 +327,8 @@ Archive, frames, and diagnostics:
     Audit constructed AW edges without changing exported geometry.
 
 Boundary and solvent:
+  -c pbc
+      Keep input generator coordinates and add translated PDB CRYST1 images.
   --boundary none|shell
   --probe-radius <A>  --shell-spacing <A>  --shell-offset <A>
     Configure the optional virtual solvent shell boundary.

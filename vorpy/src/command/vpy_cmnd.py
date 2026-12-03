@@ -1328,6 +1328,10 @@ class Command:
 
         # Resolve the base input file
         self._arguments = list(sys.argv[1:])
+        if '--pbc' in self._arguments[1:]:
+            self._arguments = [
+                argument for argument in self._arguments if argument != '--pbc'
+            ] + ['-c', 'pbc']
         self._arguments, self.execution_profile = execution_profile_cli_options(
             self._arguments
         )
@@ -1399,6 +1403,12 @@ class Command:
                              "Provide an existing path or a filename from vorpy/data.")
         if self.cache_export_profile and Path(self.base_file).suffix.lower() != '.vpy':
             raise SystemExit('--profile-cache-export requires a .vpy archive input')
+        if (
+            Path(self.base_file).suffix.lower() != '.pdb' or self.power_settings['preset']
+            or self.power_vs_aw_requested or self.aw_alpha_values
+        ) and any('pbc' in argument.lower().split(',') for argument in self._arguments[1:]):
+            if build_calculation_plan(self._arguments).periodic_images:
+                raise SystemExit('-c pbc requires a PDB group network build')
         if Path(self.base_file).suffix.lower() == '.vpy':
             self._run_archive()
             return
@@ -2688,6 +2698,8 @@ class Command:
         elif (
             not interface_source
             and not self._solvent_mode_explicit
+            and not (plan is not None and plan.periodic_images
+                     and self.solvent_mode is SolventMode.FULL_SOLVENT)
             and plan is not None
             and not plan.declared_group_requests
         ):
@@ -2889,6 +2901,20 @@ class Command:
 
     def _process_system(self):
         """Build and export a loaded system using the parsed commands."""
+        if self.calculation_plan is not None and self.calculation_plan.periodic_images:
+            if self.interface_mode:
+                raise SystemExit('-c pbc requires a group network build')
+            if self.sys.periodic_box is None:
+                raise SystemExit('-c pbc requires a PDB CRYST1 record')
+            self.sys.periodic_images = True
+            self.sys._cli_stage_output_enabled = True
+            self.boundary_explicitly_requested = True
+            if self.sys.has_explicit_solvent and self.sys.balls['res_name'].isin(WATER_RESIDUES).all():
+                if not self._solvent_mode_explicit:
+                    self.solvent_mode = self.sys.solvent_mode = SolventMode.FULL_SOLVENT
+                if not self._cell_target_explicit:
+                    self.cell_target = self.sys.cell_target = CellTarget.ALL
+
         # Select the default only after export-directory commands have been applied.
         if self.sys.files['dir'] is None:
             self.sys.set_output_directory(fail_if_exists=self.fail_if_exists)

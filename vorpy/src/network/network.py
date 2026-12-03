@@ -311,8 +311,9 @@ class Network:
         elif "is_solvent_generator" not in self.balls:
             self.balls["is_solvent_generator"] = False
         if "is_boundary_generator" not in self.balls:
+            boundary_indices = set(self.boundary_indices)
             self.balls["is_boundary_generator"] = [
-                index in set(self.boundary_indices)
+                index in boundary_indices
                 for index in range(len(self.balls))
             ]
         self.refresh_solvent_provenance()

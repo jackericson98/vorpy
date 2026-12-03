@@ -44,7 +44,7 @@ def make_pdb_line(atom="ATOM", ser_num=0, name="", alt_loc=" ", res_name="", cha
         .format(atom, ser_num, name, alt_loc, res_name, chain[0], res_seq, cfir, x, y, z, occ, tfact, seg_id, elem, charge)
 
 
-def write_pdb(atoms, file_name, sys, directory=None):
+def write_pdb(atoms, file_name, sys, directory=None, *, coordinates=None):
     """
     Writes a PDB (Protein Data Bank) file containing the specified atoms.
 
@@ -91,7 +91,7 @@ def write_pdb(atoms, file_name, sys, directory=None):
     if sys.files['base_file'] is not None:
 
         # If the output is all atoms just copy the pdb
-        if len(atoms) == len(sys.balls) and getattr(sys, 'frame_count', 1) <= 1:
+        if coordinates is None and len(atoms) == len(sys.balls) and getattr(sys, 'frame_count', 1) <= 1:
             try:
                 shutil.copy(sys.files['base_file'], destination)
             except SameFileError:
@@ -113,6 +113,8 @@ def write_pdb(atoms, file_name, sys, directory=None):
                 + file_name
                 + " atoms\n"
             )
+            if coordinates is not None:
+                pdb_file.writelines(line for line in read_file if line.startswith('CRYST1'))
 
             # IMPORTANT:
             # System atom indices correspond to the ordered ATOM/HETATM
@@ -142,7 +144,11 @@ def write_pdb(atoms, file_name, sys, directory=None):
                     selected.append(atom_index)
 
             for atom_index in sorted(set(selected)):
-                pdb_file.write(atom_records[atom_index])
+                line = atom_records[atom_index]
+                if coordinates is not None:
+                    fields = ''.join(f'{value:8.3f}' for value in coordinates[atom_index])
+                    line = line[:30] + fields + line[54:]
+                pdb_file.write(line)
 
     # Manually write the pdb file
     else:

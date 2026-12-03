@@ -6,6 +6,39 @@ import numpy as np
 from scipy.spatial import HalfspaceIntersection, QhullError
 
 
+def periodic_translations(region, points):
+    """Return lattice indices and Cartesian shifts that can affect original cells."""
+    if region is None:
+        raise ValueError("-c pbc requires a PDB CRYST1 record")
+    vectors = np.asarray(region["cell_vectors"])
+    if not np.isfinite(points).all():
+        raise ValueError("-c pbc requires finite coordinates")
+    if not len(points):
+        return ()
+
+    inverse = np.linalg.inv(vectors)
+    normals = np.asarray(region["normals"])
+    offsets = np.asarray(region["offsets"])
+    vertices = HalfspaceIntersection(
+        np.column_stack((normals, -offsets)), np.zeros(3)
+    ).intersections
+
+    # At a target-cell point both the target and any competing image must
+    # be nearest among their own copies. Their separation lies in twice
+    # the Wigner–Seitz cell. Add the span of the unmodified source sites.
+    relative = points - points[0]
+    limits = np.ceil(
+        np.ptp(relative @ inverse, axis=0) + 2 * np.max(np.abs(vertices @ inverse), axis=0)
+    ).astype(int)
+    coefficients = np.array(list(product(*(range(-n, n + 1) for n in limits))))
+    coefficients = coefficients[np.any(coefficients, axis=1)]
+    shifts = coefficients @ vectors
+    plane_limits = 2 * offsets + np.ptp(relative @ normals.T, axis=0)
+    projections = np.abs(shifts @ normals.T)
+    relevant = np.all((projections <= plane_limits) | np.isclose(projections, plane_limits), axis=1)
+    return tuple(zip(coefficients[relevant], shifts[relevant]))
+
+
 def vertex_region_from_cryst1(line):
     """Return the centered Wigner-Seitz cell encoded by one CRYST1 record.
 

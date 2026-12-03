@@ -436,6 +436,22 @@ def prepare_network_geometry(
         system.boundary_mode = resolved.mode.value
         system.boundary_generators = generators
 
+    image_ids = []
+    if getattr(system, "periodic_images", False):
+        from vorpy.src.geometry.periodic_box import periodic_translations
+
+        if resolved is not None and resolved.mode is BoundaryMode.SHELL:
+            raise ValueError("-c pbc cannot be combined with a virtual boundary shell")
+        points = np.asarray(locs, dtype=float).reshape(-1, 3)
+        images = []
+        for (i, j, k), shift in periodic_translations(system.periodic_box, points):
+            images.extend(
+                BoundaryGenerator(tuple(position), radius)
+                for position, radius in zip(points + shift, radii)
+            )
+            image_ids.extend(f"pbc:{i},{j},{k}:{source_id}" for source_id in stable_ids)
+        generators = tuple(images)
+
     boundary_start = len(physical_indices)
     boundary_indices = tuple(
         range(boundary_start, boundary_start + len(generators))
@@ -444,9 +460,7 @@ def prepare_network_geometry(
     radii.extend(item.radius for item in generators)
     masses.extend(0.0 for _ in generators)
     system_indices = physical_indices + (None,) * len(generators)
-    stable_ids.extend(
-        f"boundary:{index}" for index in range(len(generators))
-    )
+    stable_ids.extend(image_ids or (f"boundary:{index}" for index in range(len(generators))))
 
     return NetworkGeometry(
         locations=tuple(locs),

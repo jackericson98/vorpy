@@ -1,0 +1,13 @@
+{
+  "input": 4389,
+  "targets": 4389,
+  "images": 403788,
+  "competitors": 408177,
+  "exported_rows": 4389,
+  "complete": 4389,
+  "incomplete": 0,
+  "max_displacement_A": 0.0,
+  "volume_A3": 43824.88055,
+  "lattice_volume_A3": 43824.28613343573,
+  "volume_error_pct": 0.0013563633699870835
+}

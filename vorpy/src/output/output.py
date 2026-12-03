@@ -455,11 +455,13 @@ def _group_export_cache(group):
 
 def export_preset(sys, preset):
     """Execute one named export plan."""
-    if canonical_layout_enabled(sys):
+    canonical = canonical_layout_enabled(sys)
+    checkpoint_after_exports = canonical and getattr(sys, 'periodic_images', False)
+    if canonical:
         prepare_canonical_root(sys)
-        # The validated checkpoint must survive any later optional writer
-        # failure, including a request that suppresses optional archives.
-        _export_network_archive(sys)
+        if not checkpoint_after_exports:
+            # The validated checkpoint must survive later optional writer failures.
+            _export_network_archive(sys)
     groups = [
         group for group in sys.groups
         if group.net is not None or getattr(group, "source_view", None) is not None
@@ -485,8 +487,8 @@ def export_preset(sys, preset):
         and iface.net.settings.get('net_type', 'aw') == 'aw'
     ] if preset in {'large', 'all'} else []
     archive_enabled = (
-        (preset != 'interface' or canonical_layout_enabled(sys))
-        and not getattr(sys, '_export_skip_archive', False)
+        (preset != 'interface' or canonical)
+        and (checkpoint_after_exports or not getattr(sys, '_export_skip_archive', False))
         and not getattr(sys, '_export_archive_written', False)
     )
     total = (len(system_plan) + sum(1 if getattr(group, 'solvent_layers', None) else len(group_plan) for group in groups)
@@ -505,6 +507,16 @@ def export_preset(sys, preset):
             else:
                 for name, kwargs in group_plan:
                     _run_export(progress, f'{group.name}: {name}', group.exports, **kwargs)
+        if checkpoint_after_exports and group.net is not None:
+            from vorpy.src.output.pdb import write_pdb
+
+            coordinates = {
+                index: point for index, point in zip(
+                    group.net.generator_system_indices, group.net.balls['loc']
+                )
+                if index is not None
+            }
+            write_pdb(list(coordinates), 'periodic_atoms', sys, group.dir, coordinates=coordinates)
         # The vertex log is a network-level artifact. Move it once after the
         # group's export plan, rather than checking it from every individual
         # export stage.
@@ -527,6 +539,9 @@ def export_preset(sys, preset):
             if preset == 'interface' and not canonical_layout_enabled(sys):
                 _normalise_interface_default_outputs(iface)
     if archive_enabled:
+        if checkpoint_after_exports:
+            sys.finish_progress_line()
+            print(f"Results exported to: {sys.files['dir']}. Saving periodic checkpoint...", flush=True)
         _run_export(progress, 'network archive', _export_network_archive, sys=sys)
     progress.finish()
 

@@ -133,6 +133,38 @@ def test_batch_progress_stream_emits_throttled_in_stage_percentages(monkeypatch)
     assert '\r' not in output
 
 
+@pytest.mark.parametrize('tty', [True, False])
+def test_pbc_vertex_progress_respects_terminal_mode(monkeypatch, tty):
+    stream = io.StringIO()
+    stream.isatty = lambda: tty
+    monkeypatch.setattr('sys.stdout', stream)
+    monkeypatch.delenv('VORPY_PROGRESS_STREAM', raising=False)
+    system = System(simple=True, make_dir=False)
+    system.periodic_images = True
+    clock = [100.0]
+    monkeypatch.setattr('vorpy.src.system.system.time.perf_counter', lambda: clock[0])
+
+    system.update_progress('Vertices | Setup', 0, network='cube')
+    system.update_progress('Vertices: 1 / ~20', 5)
+    system.update_progress('Vertices: 2 / ~20', 10)
+    clock[0] += 1
+    system.update_progress('Vertices: 10 / ~20', 50)
+    system.update_progress('Vertices: 12 / 12', 100)
+
+    output = stream.getvalue()
+    if tty:
+        assert '\r0:00:00.00 - cube - Vertices | Setup - 0%' in output
+        assert 'Vertices: 10 / ~20 - 50%' in output
+        assert '\n' not in output
+        return
+    assert 'Vertices | Setup - 0.00 %\n' in output
+    assert 'Vertices: 1 / ~20 - 5.00 %\n' in output
+    assert 'Vertices: 2 / ~20' not in output
+    assert 'Vertices: 10 / ~20 - 50.00 %\n' in output
+    assert 'Vertices: 12 / 12 - 100.00 %\n' in output
+    assert '\r' not in output
+
+
 def test_progress_payloads_use_stable_labels_and_errors_start_cleanly(monkeypatch):
     stream = io.StringIO()
     stream.isatty = lambda: True
